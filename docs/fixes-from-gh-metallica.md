@@ -375,3 +375,23 @@ darkened the light itself (in GH Van Halen the crowd's silhouettes printed on a 
 the haze). NativeXRenderer now copies the view before each run of translucent draws and darkens only each surface's
 own share of the light. Gustavo checked it in GH Van Halen's songs (2-3 copies a frame, no FPS change).
 **Off:** `native_x_renderer_ao_spare_translucent = false`.
+
+## The color correction off and NativeXRenderer (2026-11-27)
+
+**Symptom:** with the color correction off, NativeXRenderer's ambient occlusion, its antialiasing (SMAA / FXAA) and the
+3D scene drawn below the screen's resolution did nothing (found in GH Van Halen: its log's ambient occlusion line
+"applied 0 times" with every effect off, every frame with the color on).
+
+**Cause:** the color correction is the only effect that reads the finished scene, so the game copies the scene into a
+texture (a Resolve) only inside that effect's branch of the final pass (`sub_825311C8`, bit 8 of the mask). NativeXRenderer
+applies those three at that copy, the end of the 3D view; without the color pass there was no copy.
+
+**Fix:** `src/screen_fx.cpp` (`ghvanhalen_fx_scene_copy`, on): with the color correction off while the game has it on, two
+hooks still make the copy (0x8253153C, past the color pass's constants, to 0x82531564) and leave it unbound (0x82531594, on to
+the composite at 0x825315EC): the image is the same as without the color pass. The ambient occlusion and the reduced
+3D scene apply again; the antialiasing does not (it works on the copy, which the final pass without the color pass does
+not read). **Off:** `ghvanhalen_fx_scene_copy = false`.
+
+**Pending (Gustavo's option B):** the color pass kept with a neutral matrix (its three rows, `m_ColorTransform0-2`,
+written as the identity after the game writes them): the same image as with the color correction off, and the
+antialiasing back too.

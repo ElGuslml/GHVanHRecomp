@@ -307,6 +307,17 @@ registers = ["r4", "r30"]
 address = 0x825313F0   # mr r11,r24 (sub_825311C8), after lwz r31,12(r25): r31 = the effects' mask
 name = "GHVanHalenScreenFxMaskHook"
 registers = ["r31"]
+# With the color correction off, the game's copy of the finished scene still made (src/screen_fx.cpp,
+# ghvanhalen_fx_scene_copy): NativeXRenderer's 3D view ends at it.
+[[midasm_hook]]
+address = 0x8253153C   # beq cr6,0x825315EC (the color bit's branch, after lfs f31): on to the copy's setup
+name = "GHVanHalenSceneCopyHook"
+registers = ["r25"]
+jump_address_on_true = 0x82531564
+[[midasm_hook]]
+address = 0x82531594   # lwz r11,12808(r27), after the copy's Resolve: on to the composite, the copy not bound
+name = "GHVanHalenSceneCopyBindHook"
+jump_address_on_true = 0x825315EC
 
 # GH Metallica's of 2026-11-11/13, at the instructions fmatch.py found (tools/port; the same instructions but the tap
 # trail's, where a device field before it is at 12624 instead of 13296).
