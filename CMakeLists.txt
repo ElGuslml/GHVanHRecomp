@@ -75,6 +75,12 @@ set(GHVANHALEN_SOURCES
     src/main.cpp
     src/native_x_renderer_ghvanhalen.cpp
     src/options.cpp
+    src/fence_stamps.cpp
+    src/gameplay.cpp
+    src/mods.cpp
+    src/note_effects.cpp
+    src/script_globals.cpp
+    src/drums.cpp
     src/players.cpp
     src/quit_prompt.cpp
     src/screen_fx.cpp

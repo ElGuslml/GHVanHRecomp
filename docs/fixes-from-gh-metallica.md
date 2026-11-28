@@ -7,7 +7,9 @@ calibration, V-Sync in step with the display, the music kept with the notes afte
 2026-11-04 the audio on slower PCs; on 2026-11-05 V-Sync with G-Sync, Alt+Tab, the guitars' strings above 60 FPS, the
 physics' step, each slot's kind of controller, Shift / Ctrl / Alt and the F keys on the keyboard's controls; on
 2026-11-13 the game's debug menu, skipping the videos at the start, drums on five or four lanes, online play, the red
-border and the tap notes' trail at ultrawide, the mouse cursor, Settings > Audio and the graphics card).** Guitar Hero: Van Halen is Guitar Hero: Metallica's engine (the executable
+border and the tap notes' trail at ultrawide, the mouse cursor, Settings > Audio and the graphics card; on 2026-11-27
+the Mods tab, frame rates from 72 to 1000, Star Power by Select at every frame rate, the singer's wave at ultrawide,
+drums on five lanes, D3D's fence stamps and the inline Interlocked operations).** Guitar Hero: Van Halen is Guitar Hero: Metallica's engine (the executable
 `gh4_3_Final.exe`, Metallica's `gh4_1_burn_Final.exe`; both XDK 2.0.7978): its first boot had GH Metallica's problems
 (five cores busy in the menus, among others). GHMetalRecomp's fixes were copied with their names changed and every
 address translated: a function matcher over both executables' instruction indexes found each hooked function, and every
@@ -173,6 +175,14 @@ time above 60 (hook at 0x823CA25C). Nor is `button_checker` (script `0x716BADDC`
 2026-11-05): each pass lowers the fret heads, risen after a hit, by the frame's time; held, they fell back in 0.27 s
 instead of 0.1 s at 160 FPS (measured in GH5; passes a second at 160 FPS: 160 here, 60 held). **Off:** 60 in the launcher.
 
+GH Metallica's of 2026-11-27 (GH Warriors of Rock's): the row also offers 72, 75, 90 and 100, and, experimental with
+V-Sync off, 300, 360, 480 and Unlimited (1000 Hz); with V-Sync on a rate above the display's runs at the display's
+(`src/options.cpp` logs it). Star Power by Select: the script `check_for_star_power` reads Select as a one-frame press
+through `check_for_star_power_CFunc` (`sub_821AD530`, GH Metallica's `sub_8219BD68` instruction for instruction) once a
+game frame, so above 60 FPS a press often fell in a frame it skipped; it is given those presses as ControllerMake is
+(hooks at its entry and its three exits). `begin_song_after_intro` (`0x647F97EE`), which unpauses the music when the
+song's clock reaches its start, runs every frame (held, the music started up to 16.7 ms late). Not played here yet.
+
 ## The crowd's claps on star power
 
 The crowd claps on the beat while star power is on, but late by the player's audio calibration (the music moves with
@@ -197,6 +207,12 @@ is failing) covers the whole width instead of a red frame around the middle 16:9
 such an overlay as they are; `ghvanhalen_ultrawide_overlays`), and the trail that joins tap notes follows its highway
 (`GHVanHalenTapTrailHook`, 0x821C8A14 in `sub_821C82E8`: its control points are the gems' screen positions, which were
 never narrowed). Neither seen in this game yet.
+
+The singer's wave (GH Metallica's of 2026-11-27; reported by players of every Guitar Hero at 21:9): the vocal
+highway's pitch line ended left of the ball and its hits sat left of their notes. `sub_821C7800` (GH Metallica's
+`sub_821B5EC8`, 697 / 697 instructions) draws it as the tap trail is drawn; `GHVanHalenVocalWaveHook` (0x821C808C)
+narrows its control points (copied to 0x82A3DB60, their count at [0x82843148]) and `GHVanHalenVocalWaveEndHook`
+(0x821C7FE8) the now line's x where it ends. Not seen in this game yet.
 
 ## Turning off the screen effects
 
@@ -284,6 +300,12 @@ in this game's scripts too). The keyboard's drum keys are its own (D F J K L, fo
 Backspace Star Power; `launcher/game.h`). Not played through a song here (nor in GH Metallica yet). **Off:**
 Instrument: Guitar.
 
+**Five lanes fixed (2026-11-27, GH Warriors of Rock's finding, ported through GH Metallica):** the game turns a kit
+into five lanes only while it holds L3 (0x200 of the packed, active-low buttons, which the note above had read as RB):
+every kit chosen as five lanes played four. `src/drums.cpp` (`GHVanHalenDrumKitLanesHook`, 0x823B02AC in
+`sub_823AFF60`): a kit without the four-lane flag becomes type 10 at its first read, for good. **Off:**
+`ghvanhalen_drum_kit_five_lanes = false`.
+
 ## Online play (experimental)
 
 GH Metallica's of 2026-11-12/13: the game's online modes between friends through Steam, `docs/online-play.md`.
@@ -298,3 +320,58 @@ Launcher 3.19 (SDK changes 85 and 86; GH Metallica's `docs/audio-and-gpu.md`): S
 name, the channels, the volume, mute while another window is in front, low latency audio moved there from Game) and
 Settings → Graphics → the graphics card. Nothing of the game's own: the SDK reads `audio_output_device`,
 `audio_channels`, `audio_volume`, `audio_mute_unfocused` and `gpu_adapter`.
+
+## The Mods tab (2026-11-27)
+
+GH Metallica's of 2026-11-27 (GH Warriors of Rock's Mods, without the highway's pictures and mod packs): the note
+highway's scale, length, perspective, style and opacity, the note effects, the whammy's sound, the track on a miss,
+the infinite front-end and the sustain drop leniency, and the launcher's highway preview (Eddie Van Halen's highway).
+`docs/mods.md` has each row and how it works. Every site is GH Metallica's instruction for instruction (fmatch over both
+executables, then each hooked instruction and its registers compared), and this game's script data is GH Metallica's
+(`guitar_tweaks.qb`'s highway structs and values, the HUD layouts `uidesc_hud_1g` / `uidesc_hud_1g1v` byte for byte).
+Built, not played here yet. **Off:** each row at its console value (all of them by default).
+
+## D3D's fence stamps (2026-11-27)
+
+GH Metallica's of 2026-11-16 and 27 (GH Warriors of Rock's): when SetStreamSource (`sub_821D62D8`), SetIndices
+(`sub_821D6480`) or SetTexture (`sub_821D1340`) unbinds a buffer or a texture, D3D writes its fence into the resource's
+header, on a page the renderers watch: each stamp faulted and made the page look changed. `src/fence_stamps.cpp` writes
+it through the view of physical memory the watches do not protect (`hooks/draw_stamps.toml`: 0x821D6368, 0x821D64AC,
+0x821D145C). In GH Metallica's song with NativeXRenderer: copies into its mirror 433 -> 125 a frame, its thread -27 %.
+Not measured here yet. **Off:** `ghvanhalen_fence_stamps_unwatched = false`.
+
+## The inline Interlocked operations (2026-11-27)
+
+The XDK's inline Interlocked operations disable one core's interrupts around their reserved load and store; the code
+generator turned each into the SDK's process-wide lock by default, which GH Warriors of Rock measured at 10.7 % of a
+core at 60 FPS and 21.7 % at 120. `skip_msr = true` (`ghvanhalen_functions.toml`) leaves each one the host's atomic
+operation alone, the console's meaning; recomp-tools' `tools/codegen/msr_sites.py` checks every site after each
+codegen. Not measured here yet.
+
+## NativeXRenderer's newer rows (2026-11-27)
+
+The upscale point of GH Metallica (`p.upscale_resolve_caller`, the copy of the finished scene before the HUD,
+0x82531594 here) lets NativeXRenderer find the 3D view from the draws, so the launcher offers what needs it: the 3D
+scene alone drawn below the screen's resolution (and resolutions below 720 lines), ambient occlusion (radius 0.5, the
+same engine's units) and texture detail. FSR 3.1 and DLSS stay out, as in GH Metallica (the stage ghosts at the camera's
+cuts). A window that does not cover its display presents with MAILBOX under V-Sync (`native_x_renderer_window_present_mode`),
+and a `textures` folder beside the executable replaces the game's textures by their hashes. Not seen here yet.
+
+## Ambient occlusion without grain (2026-11-27)
+
+GH Metallica's of the same day (NativeXRenderer D187, Rock Band 2's settings): without DLSS or FSR 3.1 XeGTAO's noise is
+the same in every frame and only its spatial denoise removes it; two passes left grain on smooth surfaces in Rock Band
+2. `src/startup.cpp`: four denoise passes (`native_x_renderer_ao_denoise = 4`), each blurring more
+(`native_x_renderer_ao_denoise_blur = 0.5`, XeGTAO's 1.2), the strength 1.5 (`native_x_renderer_ao_strength`); above 60
+FPS `src/options.cpp` has the noise change every frame (`native_x_renderer_ao_noise_moves`), which the eye averages
+away. Not seen here yet. **Off:** `native_x_renderer_ao_denoise = 0`, `native_x_renderer_ao_denoise_blur = 1.2`,
+`native_x_renderer_ao_strength = 1`.
+
+## Light beams and haze not darkened by the ambient occlusion (2026-11-27)
+
+NativeXRenderer D188 (on): the ambient occlusion is computed at the 3D
+view's end, after the stage's light beams and haze, which write no depth: the occlusion of what is behind them
+darkened the light itself (in GH Van Halen the crowd's silhouettes printed on a yellow beam, the band darkened under
+the haze). NativeXRenderer now copies the view before each run of translucent draws and darkens only each surface's
+own share of the light. Gustavo checked it in GH Van Halen's songs (2-3 copies a frame, no FPS change).
+**Off:** `native_x_renderer_ao_spare_translucent = false`.

@@ -1,0 +1,25 @@
+# The launcher's Mods (src/mods.cpp): the highway's cut-out of the venue, the whammy's bend and the instrument's volume
+# on a miss, GH Warriors of Rock's (its ghwor_functions.toml), each site found again here (local_docs/06).
+[[midasm_hook]]
+address = 0x8240E380   # mflr r12 (the entry of sub_8240E380, SetViewportProperties: r3 = its params, r4 = the script)
+name = "GHVanHalenHighwayPrepassHook"
+registers = ["r3", "r4"]
+return_on_true = true
+[[midasm_hook]]
+address = 0x82159028   # bl 0x820F3170 (sub_82158D68: the local player's whammy bend, f1)
+name = "GHVanHalenWhammySoundHook"
+registers = ["f1"]
+[[midasm_hook]]
+address = 0x820F2C98   # mflr r12 (entry of sub_820F2C98, the instrument's volume ramp: r3 = the song player, r4 = the player 1-4, r5 = the flag)
+name = "GHVanHalenMissVolumeHook"
+registers = ["r3", "r4", "r5"]
+[[midasm_hook]]
+address = 0x820F2E14   # lis r10,-32256 (sub_820F2C98: after bl 0x820F2988, f1 = the target, f0 = the ramp's time)
+name = "GHVanHalenMissVolumeSingleHook"
+registers = ["r31", "f1", "f0"]
+# The one-player HUD (the multiplier and the Star Power meter) placed and scaled with the highway: its layout's g1
+# group set right before setup_band_hud builds hud_root (src/mods.cpp, GHVanHalenHudLayoutHook).
+[[midasm_hook]]
+address = 0x8240AC60   # mflr r12 (entry of sub_8240AC60, CreateScreenElement: r3 = its params)
+name = "GHVanHalenHudLayoutHook"
+registers = ["r3"]

@@ -82,6 +82,12 @@ const native_x_renderer::Profile& NativeXRendererProfile() {
     // return address 0x82531594, called from 0x824CD5D0, once a frame) and draws it back with the bloom, then the
     // HUD over it. In the menus the same copy is their 3D background, before the 2D layer.
     p.scene_resolve_caller = 0x82531594;
+    // The main 3D view found from the draws (NativeXRenderer's D119, as GH Metallica's 0x8251F04C, the same instruction
+    // in the same function): from its first depth-writing draw of 1280x720 with a perspective matrix (the stage and the
+    // band) to that same copy, the scene's only one; the note highway and the HUD are drawn after it, outside the view.
+    // The launcher's rows that need the view use it: the 3D scene drawn below the screen's resolution (D174), ambient
+    // occlusion (D178) and texture detail (D179). FSR 3.1 and DLSS are not offered (game.h's kOffersTemporalUpscalers).
+    p.upscale_resolve_caller = 0x82531594;
     // The ultrawide hooks (src/widescreen.cpp) widen the 16:9 cameras by AspectFactor() and keep the 2D layer at
     // 16:9 in the center: NativeXRenderer may fill a wider output (native_x_renderer_fill_screen).
     p.widens_cameras = true;
@@ -90,6 +96,11 @@ const native_x_renderer::Profile& NativeXRendererProfile() {
     // and the bloom's and the depth of field's 16-tap blurs, whose offsets are constants for 320x180 texels. At the
     // render scale those offsets skipped host texels: the bloom showed a lattice. They stay at 1x, as on the console.
     p.unscaled_screen_fractions = true;
+    // The ambient occlusion's reach (native_x_renderer_ao, library D178; off unless the launcher's Graphics row turns it
+    // on) in the game's world units. The cameras' far plane is 500 (the script CameraCuts_StartCallback's far_clip, as
+    // GH Metallica's), GH Warriors of Rock's 400 in meters: the same engine's units, so its 0.5 (the folds, corners and
+    // ledges shaded, not whole walls). This game has no ambient occlusion of its own to turn off.
+    p.ao_radius = 0.5f;
     // The pipeline list (D129): every shader the game has is in DATA/FXFILES/MaterialLibrary.bin.xen, as in GH Metallica (NativeXRenderer's D129, D133).
     static const char* const kShaderFiles[] = {"DATA/FXFILES/MaterialLibrary.bin.xen"};
     p.title_id = 0x4156083D;

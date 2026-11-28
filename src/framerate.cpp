@@ -31,7 +31,8 @@
 #include <unordered_map>
 
 REXCVAR_DEFINE_INT32(ghvanhalen_frame_rate, 60, "GHVanHalen",
-                     "Frame rate: 60 as on the console, or 120, 144, 160, 165 or 240: the emulated vertical blank runs "
+                     "Frame rate: 60 as on the console, or 72, 75, 90, 100, 120, 144, 160, 165 or 240, or with V-Sync "
+                     "off 300, 360, 480 or 1000 (experimental; the launcher's Unlimited): the emulated vertical blank runs "
                      "at that rate (video_mode_refresh_rate, set at startup) and the game presents on every one; its "
                      "clock is real time, so it keeps its speed");
 
@@ -59,8 +60,9 @@ double VblankRate() {
   const auto now = std::chrono::steady_clock::now();
   if (read == std::chrono::steady_clock::time_point{} || now - read > std::chrono::seconds(1)) {
     read = now;
-    rate = rex::cvar::Query<bool>("vsync") ? std::clamp(rex::cvar::Query<double>("video_mode_refresh_rate"), 24.0, 240.0)
-                                           : 1000.0;
+    rate = rex::cvar::Query<bool>("vsync")
+               ? std::clamp(rex::cvar::Query<double>("video_mode_refresh_rate"), 24.0, 1000.0)
+               : 1000.0;
   }
   return rate;
 }
@@ -130,6 +132,11 @@ constexpr uint32_t kBandRenderScript = 0x827BA6B0;
 // hit. Held to 60 passes a second the frets fell back in 266 ms at 160 FPS (measured in GH5), 100 ms every frame, as
 // at 60.
 constexpr uint32_t kButtonCheckerScript = 0x716BADDC;
+// begin_song_after_intro (start_gem_scroller's): waits a game frame per pass until the song's clock reaches the music's
+// start, then unpauses the music (SongUnPause). Held to 60 passes a second the music started up to 16.7 ms after its
+// time above 60 FPS; every frame, within a frame of it (GH Warriors of Rock's src/framerate.cpp and GH Metallica's;
+// local_docs/06).
+constexpr uint32_t kSongAfterIntroScript = 0x647F97EE;
 
 uint32_t WaitingScript(uint32_t wait) {
   auto* kernel = rex::system::kernel_state();
@@ -154,10 +161,12 @@ void GHVanHalenFrameWaitSetHook(PPCRegister& r3, PPCRegister& r4) {
   // or GetFrameLength's in a band: held to 60 passes a second it drained 60 frames' time a second, and at 160 FPS star
   // power lasted 160 / 60 times as long (Gustavo, in GH Metallica and here). It is the only script of the game's 7937
   // that waits in game frames and takes off either.
-  // The band's strings and the frets' fall run every frame too (kBandRenderScript, kButtonCheckerScript).
-  // The waiting script's name is at +48 of its wait (+216 of the script, as in GH Metallica).
+  // The band's strings, the frets' fall and the music's start run every frame too (kBandRenderScript,
+  // kButtonCheckerScript, kSongAfterIntroScript). The waiting script's name is at +48 of its wait (+216 of the script,
+  // as in GH Metallica).
   const uint32_t script = WaitingScript(r3.u32);
-  if (script == kStarPowerDrainScript || script == kBandRenderScript || script == kButtonCheckerScript) {
+  if (script == kStarPowerDrainScript || script == kBandRenderScript || script == kButtonCheckerScript ||
+      script == kSongAfterIntroScript) {
     std::lock_guard lock(g_frame_waits_mutex);
     g_frame_waits.erase(r3.u32);
     return;
@@ -205,10 +214,17 @@ void GHVanHalenFrameWaitCountHook(PPCRegister& r3, PPCRegister& r11) {
 // calibration's script polled every 2 or 3 frames and 3 of 7 strums fell in frames between, 7 of 7 seen with this; the
 // audio calibration polls the same way). Each script is given the presses of the updates since its previous run that
 // it did not see, once, from the last 60th of a second and a frame: they are added to the state's pressed bits while
-// its ControllerMake runs, then the bits are put back.
+// its ControllerMake runs, then the bits are put back. check_for_star_power (guitar_input.qb, a pass a game frame)
+// reads Select (Star Power) the same way, through its script function check_for_star_power_CFunc (sub_821AD530; its
+// sub_823C9390 reads bit 0x100 of the same +52): at 120 FPS about half of the Select presses fell in frames it skipped
+// and Star Power needed several (GH Warriors of Rock's finding, its 1eb927b; the same code here as in GH Metallica,
+// local_docs/06), so it
+// is given them too, with a record of its own.
 namespace {
 
-constexpr int kKeptUpdates = 8;
+// Enough for the updates between two runs of a script held to 60 a second at up to 1000 frames a second (16); with
+// 8, presses were lost above about 480 (GH Warriors of Rock's measurement).
+constexpr int kKeptUpdates = 32;
 
 struct InputUpdates {
   uint32_t state = 0;  // the input state's guest address
@@ -232,6 +248,8 @@ InputUpdates g_input[4];
 std::unordered_map<uint64_t, ScriptPolls> g_script_polls;  // by script << 32 | state
 thread_local PatchedState g_patched[4];
 thread_local int g_patched_count = 0;
+thread_local PatchedState g_star_patched[4];
+thread_local int g_star_patched_count = 0;
 
 uint8_t* GuestBase() {
   auto* kernel = rex::system::kernel_state();
@@ -269,12 +287,16 @@ void GHVanHalenInputUpdateHook(PPCRegister& r30, PPCRegister& r9) {
   }
 }
 
-// [[midasm_hook]] at the entry of sub_823C97D8 (ControllerMake): r4 = the script.
-void GHVanHalenButtonPollHook(PPCRegister& r4) {
-  g_patched_count = 0;
+namespace {
+
+// A script polling the pressed bits (r4 at its script function's entry) is given the presses of the updates since its
+// previous run that it did not see: they are added to the states' bits at +52 and recorded in patched. Returns the bits
+// given.
+uint32_t GiveSkippedPresses(uint32_t script, PatchedState* patched, int& count) {
+  count = 0;
   uint8_t* base = GuestBase();
   if (!HighRate() || !base) {
-    return;
+    return 0;
   }
   const auto now = std::chrono::steady_clock::now();
   const auto window = std::chrono::duration<double>(1.0 / 60.0 + FrameSeconds());
@@ -282,11 +304,12 @@ void GHVanHalenButtonPollHook(PPCRegister& r4) {
   if (g_script_polls.size() > 256) {
     std::erase_if(g_script_polls, [&](const auto& entry) { return now - entry.second.last > std::chrono::seconds(1); });
   }
+  uint32_t given = 0;
   for (const InputUpdates& input : g_input) {
     if (input.state == 0) {
       continue;
     }
-    ScriptPolls& polls = g_script_polls[uint64_t(r4.u32) << 32 | input.state];
+    ScriptPolls& polls = g_script_polls[uint64_t(script) << 32 | input.state];
     if (polls.last == std::chrono::steady_clock::time_point{} || now - polls.last > window * 4) {
       polls.run_seq = polls.prev_seq = input.seq;  // a script new to polling: only the current update
     } else if (polls.run_seq != input.seq) {
@@ -305,22 +328,45 @@ void GHVanHalenButtonPollHook(PPCRegister& r4) {
     const uint32_t original = LoadWord(base, input.state + 52);
     if (missed & ~original) {
       StoreWord(base, input.state + 52, original | missed);
-      g_patched[g_patched_count++] = {input.state, original | missed, original};
+      patched[count++] = {input.state, original | missed, original};
+      given |= missed & ~original;
     }
+  }
+  return given;
+}
+
+// At the script function's exit: the pressed bits recorded in patched put back.
+void TakeBackPresses(const PatchedState* patched, int& count) {
+  uint8_t* base = GuestBase();
+  for (int i = 0; i < count && base; ++i) {
+    if (LoadWord(base, patched[i].state + 52) == patched[i].written) {
+      StoreWord(base, patched[i].state + 52, patched[i].original);
+    }
+  }
+  count = 0;
+}
+
+}  // namespace
+
+// [[midasm_hook]] at the entry of sub_823C97D8 (ControllerMake): r4 = the script.
+void GHVanHalenButtonPollHook(PPCRegister& r4) { GiveSkippedPresses(r4.u32, g_patched, g_patched_count); }
+
+// [[midasm_hook]] 0x823C9898 (sub_823C97D8's exit, every path): the pressed bits put back.
+void GHVanHalenButtonPollEndHook() { TakeBackPresses(g_patched, g_patched_count); }
+
+// [[midasm_hook]] at the entry of sub_821AD530 (check_for_star_power_CFunc): r4 = the script. Its own record, so a
+// ControllerMake between its entry and its exit would not lose it.
+void GHVanHalenStarPowerPollHook(PPCRegister& r4) {
+  const uint32_t given = GiveSkippedPresses(r4.u32, g_star_patched, g_star_patched_count);
+  static std::atomic<int> logged{0};
+  if ((given & 0x100) && logged.fetch_add(1) < 20) {
+    REXLOG_INFO("[frame rate] star power: a Back press from a frame check_for_star_power skipped was given to it");
   }
 }
 
-// [[midasm_hook]] 0x823C9898 (sub_823C97D8's exit, every path): the pressed bits put back.
-void GHVanHalenButtonPollEndHook() {
-  uint8_t* base = GuestBase();
-  for (int i = 0; i < g_patched_count && base; ++i) {
-    const PatchedState& patched = g_patched[i];
-    if (LoadWord(base, patched.state + 52) == patched.written) {
-      StoreWord(base, patched.state + 52, patched.original);
-    }
-  }
-  g_patched_count = 0;
-}
+// [[midasm_hook]] 0x821ADF88, 0x821AE030 and 0x821AE190 (sub_821AD530's three exits, addi r1,r1,1600): the pressed bits
+// put back.
+void GHVanHalenStarPowerPollEndHook() { TakeBackPresses(g_star_patched, g_star_patched_count); }
 
 // The whammy on a sustain (the note hold update sub_821594F0 -> sub_82156CD8, run every frame for each player:
 // sub_82148478 -> sub_8215B380 -> sub_8215AEC8, 120 calls a second at 120 FPS): sub_82153B88 (the whammy bar;
@@ -332,9 +378,12 @@ void GHVanHalenButtonPollEndHook() {
 // bar). The position is compared with the one from a 60th of a second before, and the 5 frames are 5 / 60 s.
 namespace {
 
+// A 60th of a second back at up to 1000 frames a second: 17 samples (8 reached it up to about 480).
+constexpr int kWhammySamples = 32;
+
 struct WhammySamples {
-  std::chrono::steady_clock::time_point when[8] = {};
-  float position[8] = {};
+  std::chrono::steady_clock::time_point when[kWhammySamples] = {};
+  float position[kWhammySamples] = {};
   int next = 0;
 };
 
@@ -351,8 +400,8 @@ void CompareWhammyOverSixtieth(int axis, uint32_t object, PPCRegister& position,
   const double frame = FrameSeconds();
   std::lock_guard lock(g_whammy_mutex);
   WhammySamples& samples = g_whammy[uint64_t(object) << 1 | uint64_t(axis)];
-  for (int i = 1; i <= 8; ++i) {
-    const int slot = (samples.next - i) & 7;
+  for (int i = 1; i <= kWhammySamples; ++i) {
+    const int slot = (samples.next - i) & (kWhammySamples - 1);
     const double age = std::chrono::duration<double>(now - samples.when[slot]).count();
     if (age >= 1.0 / 60.0 - 0.5 * frame) {
       if (age <= 1.0 / 60.0 + 1.5 * frame) {
@@ -363,7 +412,7 @@ void CompareWhammyOverSixtieth(int axis, uint32_t object, PPCRegister& position,
   }
   samples.when[samples.next] = now;
   samples.position[samples.next] = float(position.f64);
-  samples.next = (samples.next + 1) & 7;
+  samples.next = (samples.next + 1) & (kWhammySamples - 1);
 }
 
 int WhammyFrames(int frames) { return int(std::lround(frames * VblankRate() / 60.0)); }

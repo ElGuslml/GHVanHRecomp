@@ -18,6 +18,10 @@
 // evaluates its expressions with sub_823C1408 at two places; hooks there keep, per thread, the scripts whose
 // expressions are being evaluated, and the running script's name is at +216 of it (as src/framerate.cpp and
 // src/crowd.cpp read it). Analysis: local_docs/43-debug-menu.md.
+//
+// The same hooks serve the mods (src/mods.cpp, through src/script_globals.cpp): their changes of script data are written
+// before the first read of any global they change, and a global read as another value by one script, or the last
+// script to read a global on a thread, is known from the evaluation hooks (GH Warriors of Rock's src/debug_menu.cpp).
 
 #include <rex/cvar.h>
 #include <rex/logging.h>
@@ -30,6 +34,9 @@
 #include <cstring>
 #include <mutex>
 #include <set>
+
+#include "mods.h"
+#include "script_globals.h"
 
 REXCVAR_DEFINE_BOOL(ghvanhalen_debug_menu, false, "GHVanHalen",
                     "The game's own debug menu (Neversoft's): an item in the main menu and the pause menu that opens "
@@ -47,10 +54,21 @@ constexpr uint8_t kTypeName = 13;
 constexpr uint8_t kTypeGlobalAlias = 26;
 constexpr uint32_t kScriptName = 216;  // the running script's name in the interpreter's script object
 
-bool Enabled() {
+bool DebugMenu() {
   static const bool enabled = REXCVAR_GET(ghvanhalen_debug_menu);
   return enabled;
 }
+
+// Whether a mod has a global read as another value by one script, or needs to know which script read last (src/mods.cpp,
+// src/script_globals.cpp). The mods are configured here, at the hooks' first run, before any read.
+bool ModReads() {
+  static const bool reads = (ghvanhalen::mods::Configure(), ghvanhalen::script::NeedsScriptNames());
+  return reads;
+}
+
+// Whether the hooks must know each read's script: a mod's read or the debug menu. ModReads first, so the mods are
+// configured before script::Pending() is asked.
+bool Active() { return ModReads() || DebugMenu(); }
 
 uint8_t* GuestBase() {
   auto* kernel = rex::system::kernel_state();
@@ -92,7 +110,7 @@ void LogOnce(uint32_t script, bool shown) {
 
 // [[midasm_hook]] 0x822E1638 and 0x822E194C (sub_822E1468, before each bl sub_823C1408): r31 = the script.
 void GHVanHalenScriptEvalEnterHook(PPCRegister& r31) {
-  if (!Enabled()) {
+  if (!Active()) {
     return;
   }
   Evaluations& e = t_evaluations;
@@ -104,7 +122,7 @@ void GHVanHalenScriptEvalEnterHook(PPCRegister& r31) {
 
 // [[midasm_hook]] 0x822E1640 and 0x822E1950 (sub_822E1468, after each bl sub_823C1408).
 void GHVanHalenScriptEvalLeaveHook() {
-  if (!Enabled()) {
+  if (!Active()) {
     return;
   }
   Evaluations& e = t_evaluations;
@@ -115,9 +133,12 @@ void GHVanHalenScriptEvalLeaveHook() {
 
 // [[midasm_hook]] 0x822CEBB8 (the entry of sub_822CEBB8: a "$name" component resolved to the global's value),
 // return_on_true: r3 = the component. enable_button_cheats read by the menus' scripts, and enable_debug_menus read by
-// the main menu's, become the integer 1.
+// the main menu's, become the integer 1 (with ghvanhalen_debug_menu). The mods' changes of script data are written
+// before the first read of any global they change, and their reads as another value made (src/script_globals.cpp);
+// after those changes only the reads need it.
 bool GHVanHalenGlobalResolveHook(PPCRegister& r3) {
-  if (!Enabled()) {
+  const bool active = Active();
+  if (!active && !ghvanhalen::script::Pending()) {
     return false;
   }
   uint8_t* base = GuestBase();
@@ -126,15 +147,20 @@ bool GHVanHalenGlobalResolveHook(PPCRegister& r3) {
     return false;
   }
   const uint8_t type = base[component + 2];
-  const uint32_t global = Load32(base, component + 8);
-  if ((type != kTypeName && type != kTypeGlobalAlias) || (global != kEnableButtonCheats && global != kEnableDebugMenus)) {
+  if (type != kTypeName && type != kTypeGlobalAlias) {
     return false;
   }
   const Evaluations& e = t_evaluations;
-  if (e.depth == 0 || e.depth > e.scripts.size() || !e.scripts[e.depth - 1]) {
+  // The reading script: known only while the evaluation hooks run (Active).
+  const bool known = active && e.depth > 0 && e.depth <= e.scripts.size() && e.scripts[e.depth - 1];
+  const uint32_t global = Load32(base, component + 8);
+  const uint32_t script = known ? Load32(base, e.scripts[e.depth - 1] + kScriptName) : 0;
+  if (ghvanhalen::script::OnResolve(base, component, global, script)) {
+    return true;
+  }
+  if (!known || !DebugMenu() || (global != kEnableButtonCheats && global != kEnableDebugMenus)) {
     return false;
   }
-  const uint32_t script = Load32(base, e.scripts[e.depth - 1] + kScriptName);
   const bool menu = global == kEnableDebugMenus
                         ? script == kCreateMainMenuElements
                         : script == kCreateMainMenuElements || script == kUiCreatePauseMenu || script == kCreatePauseMenu;

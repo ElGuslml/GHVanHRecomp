@@ -1,0 +1,21 @@
+# Stamps the page watches do not see (src/fence_stamps.cpp, ghvanhalen_fence_stamps_unwatched, on): D3D's fence in the
+# header of the vertex or index buffer SetStreamSource or SetIndices unbinds, and of the texture SetTexture unbinds,
+# written through the view of physical memory the page watches do not protect; true skips the game's store. GH
+# Warriors of Rock's (its src/fence_stamps.cpp and hooks/draw_stamps.toml) and GH Metallica's: the same three functions
+# (GH Metallica's stores at 0x821C4A38, 0x821C4B7C and 0x821BFB2C), instruction for instruction (local_docs/06). GH
+# Warriors of Rock's render object's frame store has no counterpart in this engine.
+[[midasm_hook]]
+address = 0x821D6368   # stw r11,8(r28) (sub_821D62D8, SetStreamSource), then b 0x821D63C0
+name = "GHVanHalenStreamFenceHook"
+registers = ["r11", "r28"]
+jump_address_on_true = 0x821D63C0
+[[midasm_hook]]
+address = 0x821D64AC   # stw r11,8(r30) (sub_821D6480, SetIndices), then b 0x821D6504
+name = "GHVanHalenIndicesFenceHook"
+registers = ["r11", "r30"]
+jump_address_on_true = 0x821D6504
+[[midasm_hook]]
+address = 0x821D145C   # stw r11,8(r28) (sub_821D1340, SetTexture: the sampler's previous texture), then b 0x821D14B4
+name = "GHVanHalenTextureFenceHook"
+registers = ["r11", "r28"]
+jump_address_on_true = 0x821D14B4

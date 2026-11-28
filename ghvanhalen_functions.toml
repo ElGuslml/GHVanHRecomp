@@ -24,6 +24,17 @@ cr_as_local = true
 ctr_as_local = true
 xer_as_local = true
 reserved_as_local = true
+# The XDK's inline Interlocked operations disable one core's interrupts around their lwarx / stwcx. (mfmsr rX,
+# mtmsrd r13, ..., mtmsrd rX). By default the codegen turns the pair into the SDK's process-wide recursive mutex
+# (GH Warriors of Rock measured it at 10.7 % of a core at 60 FPS and 21.7 % at 120 on four cores). skip_msr emits
+# nothing for them, so each site is the host's atomic operation alone. That is the console's meaning: the pair stopped
+# interrupts on one core, never the other cores, so the game's code never had these operations excluded from each
+# other, only each made atomic. recomp-tools' tools/codegen/msr_sites.py checks it by address after every codegen
+# (GH Metallica's of 2026-11-27, local_docs/06).
+skip_msr = true
+
+# A feature's or a fix's hooks in a file of their own (GH Warriors of Rock's and GH Metallica's layout).
+includes = ["hooks/gameplay.toml", "hooks/note_effects.toml", "hooks/mods.toml", "hooks/draw_stamps.toml"]
 
 [functions]
 # The functions that call setjmp keep their registers in the context (share_registers): the host longjmp returns
@@ -195,6 +206,23 @@ registers = ["r4"]
 [[midasm_hook]]
 address = 0x823C9898   # addi r1,r1,112 (sub_823C97D8's exit, every path)
 name = "GHVanHalenButtonPollEndHook"
+# Star Power by Select: the script check_for_star_power calls check_for_star_power_CFunc (sub_821AD530) once a pass and
+# waits a game frame; it reads Select as the one-frame pressed bit (sub_823C9390, bit 0x100 of +52). The presses of the
+# frames it skipped are given to it as to ControllerMake (GH Warriors of Rock's 1eb927b; GH Metallica's sub_8219BD68,
+# 797 / 797 instructions, local_docs/06).
+[[midasm_hook]]
+address = 0x821AD530   # mflr r12 (entry of sub_821AD530, check_for_star_power_CFunc: r4 = the script)
+name = "GHVanHalenStarPowerPollHook"
+registers = ["r4"]
+[[midasm_hook]]
+address = 0x821ADF88   # addi r1,r1,1600 (sub_821AD530's first exit; also the target of 0x821ADA44 and 0x821ADE34)
+name = "GHVanHalenStarPowerPollEndHook"
+[[midasm_hook]]
+address = 0x821AE030   # addi r1,r1,1600 (its second exit)
+name = "GHVanHalenStarPowerPollEndHook"
+[[midasm_hook]]
+address = 0x821AE190   # addi r1,r1,1600 (its third exit, from 0x821ADF14, 0x821ADF30 and 0x821ADF38)
+name = "GHVanHalenStarPowerPollEndHook"
 # The whammy on a sustain is told by the frame (the bar's movement since the previous frame, a countdown of 5 frames,
 # 5 frames in a row to turn a star power sustain blue or back): above 60 Hz over a 60th of a second and 5 / 60 s.
 [[midasm_hook]]
@@ -294,6 +322,16 @@ registers = ["r3"]
 address = 0x821C8A14   # lwz r11,12624(r20) in sub_821C82E8 (the tap notes' trail: its control points at r1 + 544)
 name = "GHVanHalenTapTrailHook"
 registers = ["r1"]
+# The vocal highway's wave (vocalhighwaywaveprops, sub_821C7800 = GH Metallica's sub_821B5EC8, 697 / 697 instructions):
+# its control points and currx narrowed as the tap trail's (GH Metallica's of 2026-11-27).
+[[midasm_hook]]
+address = 0x821C7FE8   # b 0x821C7FF8 in sub_821C7800 (only when the props have currx: f31 = currx)
+name = "GHVanHalenVocalWaveEndHook"
+registers = ["f31"]
+[[midasm_hook]]
+address = 0x821C808C   # lwz r11,12616(r18) in sub_821C7800 (before the batches: r28 = the copied points, 0x82A3DB60)
+name = "GHVanHalenVocalWaveHook"
+registers = ["r28"]
 
 # The game's debug menu offered in the main and pause menus (src/debug_menu.cpp, ghvanhalen_debug_menu): the script
 # global enable_button_cheats reads as 1 only in the scripts that build those menus. The script interpreter's

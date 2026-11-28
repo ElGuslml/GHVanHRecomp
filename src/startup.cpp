@@ -116,6 +116,29 @@ audio_wasapi_exclusive_queue = 2
 # frames). "immediate" and false = V-Sync off (tearing, or a G-Sync / FreeSync display following the game).
 native_x_renderer_present_mode = "vsync"
 vblank_follows_display = true
+# V-Sync in a window that does not cover its display (NativeXRenderer D182; GH Warriors of Rock's local_docs/74):
+# MAILBOX there, the compositor or a display plane showing one whole picture a refresh. Measured there at 160 FPS in a
+# 1280x720 window: every frame shown, 2.6-3.1 ms from present to display; a composed window (an animated desktop
+# behind it) with FIFO held frames a refresh longer. Borderless and full screen keep FIFO. "vsync" = FIFO in a window
+# too, as before.
+native_x_renderer_window_present_mode = "mailbox"
+# NativeXRenderer's ambient occlusion (GH Van Halen Launcher's Graphics row, off by default) is computed at half the 3D
+# view's width and height and enlarged onto it by depth (D184): in GH Warriors of Rock at 3440x1440, Ultra 1.36 ->
+# 0.41 ms of the GPU a frame. "full" = at the view's resolution.
+native_x_renderer_ao_resolution = "half"
+# The ambient occlusion's denoise (NativeXRenderer D187, Rock Band 2's settings, as GH Metallica's): without DLSS or
+# FSR 3.1 (not offered here) its noise is not accumulated away, so four edge-aware passes instead of two, each blurring
+# more (the pixel's own weight 0.5 instead of XeGTAO's 1.2): in Rock Band 2 the grain on the characters' skin gone in a
+# song (Gustavo, 3440x1440, 2026-11-27). Above 60 FPS src/options.cpp also has the noise change every frame.
+native_x_renderer_ao_denoise = 4
+native_x_renderer_ao_denoise_blur = 0.5
+# The ambient occlusion's strength: 1.5 (an exponent on its multiplier; 1 as computed), Gustavo's choice in Rock Band 2.
+native_x_renderer_ao_strength = 1.5
+# Images that replace the game's textures (NativeXRenderer's D176): a folder next to the executable, each image named
+# by the texture's hash (16 hexadecimal digits, then anything; .png, .jpg or .jpeg; subfolders too).
+# native_x_renderer_texture_log = true logs every texture's hash as it loads; native_x_renderer_texture_dump = true
+# writes them as DDS files. Without the folder nothing is read.
+native_x_renderer_texture_replacements = "textures"
 # Where the vertical blank runs on the SDK's timer (a G-Sync / FreeSync display, V-Sync off): its ticks within a few
 # microseconds of their time (700 us of spinning each; without, up to half a millisecond late), as the display shows
 # each frame when it comes.
@@ -212,6 +235,40 @@ ghvanhalen_debug_menu = false
 # The videos at the start (the logos, the game's intro) skipped, and the legal notice not waited for once the game has
 # loaded: the game starts at its title screen (src/intro.cpp). false = as on the console.
 ghvanhalen_skip_intro = false
+# The launcher's Mods (src/mods.cpp, docs/mods.md), changes of the game's own script data when it starts. The note
+# highway's size with one player in percent (the launcher offers 80-120; from the strike line, the gems and sidebars
+# with it); its length in time in percent (100, 125, 150, 170: the notes seen that much earlier, the console's highway
+# continued in its own perspective, at the same speed at the strike line, for every player); its perspective in percent
+# of the console's (25-150: flatter or steeper), and with ghvanhalen_highway_keep_speed the notes at the console's
+# speed at the strike line whatever the perspective; its look, "original" or "dark" (the community's black highway);
+# its opacity in percent (below 100 the venue shows through it). 100, 100, 100, false, "original" and 100 = as on the
+# console.
+ghvanhalen_highway_scale = 100
+ghvanhalen_highway_length = 100
+ghvanhalen_highway_perspective = 100
+ghvanhalen_highway_keep_speed = false
+ghvanhalen_highway_style = "original"
+ghvanhalen_highway_opacity = 100
+# The whammy bar's bend of a held sustain (true, as on the console; false keeps the pitch, the bar still wobbles the
+# note and fills Star Power), and how much of your instrument's track stays on a miss or a strum without a note, in
+# percent (0, as on the console: muted until the next hit; 100 = never muted; guitar and bass). src/mods.cpp.
+ghvanhalen_whammy_sound = true
+ghvanhalen_miss_lower = true
+ghvanhalen_miss_volume = 0
+# The flames and sparks on the strike line (src/note_effects.cpp): the burst when you hit a note, its blue one while
+# your Star Power is on, a held sustain's sparks, and the wave of an open note or a kick. false hides each. true = as on
+# the console.
+ghvanhalen_fx_hit_burst = true
+ghvanhalen_fx_star_power_burst = true
+ghvanhalen_fx_sustain = true
+ghvanhalen_fx_open_note = true
+# Sustain drop leniency in milliseconds (src/gameplay.cpp; the launcher offers 0-200 by 5): a sustained note's fret let
+# go is still held for that long, so letting go a moment early to reach the next note, or lifting a fret for an
+# instant, does not drop the sustain. 0 = as on the console.
+ghvanhalen_sustain_leniency_ms = 0
+# Infinite front-end (src/gameplay.cpp): HOPOs and taps fretted before they reach the hit window count as they enter
+# it, as in Clone Hero and YARG; a miss or an overstrum clears it. false = as on the console.
+ghvanhalen_infinite_front_end = false
 # The main menu's online item named "ONLINE" (the game's own PlayStation 3 text, in the game's language), as online
 # play here is through Steam (src/online_text.cpp). false = "Xbox LIVE", as on the console.
 ghvanhalen_online_text = true
