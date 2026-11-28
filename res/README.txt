@@ -5,7 +5,7 @@ A static recompilation of the Xbox 360 game to native Windows. The game's code i
 compiled into GHVanHalenRecomp.exe: you do not need to compile anything. You do need your own copy of the
 game, because this package contains no game files.
 
-This is a beta. Not affiliated with Microsoft, Activision, the game's developers or Van Halen.
+Not affiliated with Microsoft, Activision, the game's developers or Van Halen.
 
 
 REQUIREMENTS
@@ -78,6 +78,9 @@ when you press PLAY.
     push the bar all the way and hold it, then let it go; X clears the assignment. Tilt: the same, if tilting
     gives you no Star Power (a Wii or PS3 guitar): press Assign, tilt the neck up as for Star Power and hold it,
     then go back to your playing position.
+    Xbox One guitars (the PDP Riffmaster and Jaguar, the Mad Catz Stratocaster, the CRKD / RedOctane Stage
+    Tour) are read through Microsoft GameInput: if your PC lacks it, the device list shows "Xbox One guitars ·
+    GameInput missing · Install", which installs it (Windows asks for an administrator's consent).
   - Keyboard (experimental): turn on "Play with keyboard and mouse" to play with the keyboard as a guitar
     (frets D F J K L, strum with the Up and Down arrows, Star Power with Space, Start with Enter), and change
     any key. "Strum when a fret is pressed" makes each fret strum as you press it, in songs. Shift, Ctrl
@@ -88,32 +91,75 @@ when you press PLAY.
     keys stay as they were.
   - Microphone (experimental): the microphone you sing with, its channel and gain, and its level (see
     SINGING).
+- Mods (changes to the game itself; each applies when the game starts):
+  - Highway: the preview at the right draws the note highway with the game's own textures, read from your game
+    files: an approximation of the game's look.
+    Highway scale (100 % by default): the note highway smaller or larger, 80 to 120 %, from the strike line.
+    Highway length (100 % by default): each note shown that much earlier (125, 150 or 170 %), as in Clone
+    Hero: the highway continues beyond its far end in its own perspective, and the notes reach the strike
+    line at the same speed; the timing to hit them does not change; if it does not fit the screen it is
+    shortened.
+    Highway perspective (100 % by default): 25 to 150 %, flatter (as seen from higher, the far notes larger)
+    or steeper; below 100 % the notes move slower near the strike line, above it faster. Notes at the
+    console's speed (off by default, under the perspective): they reach the strike line as fast as at 100 %
+    whatever the perspective.
+    Highway style (Original by default): Dark is the community's black highway. Highway opacity (100 % by
+    default): below it the venue shows through the highway (the notes and lines stay solid).
+    Note effects (all on by default, as on the console): Hit burst (the flames and sparks of each note you
+    hit), Star Power burst (the blue one while your Star Power is on), Sustain sparks (while you hold a long
+    note), Open note wave; off hides each one, nothing else changes.
+  - Gameplay: Infinite front-end (off by default): hammer-on, pull-off and tap notes fretted before they
+    reach the strike line count as they enter the hit window; a miss clears it.
+    Sustain drop leniency (Off by default, as on the console): 5 to 200 ms; a long note's fret let go is
+    still held for that long, so letting go a moment early to reach the next note, or lifting a finger for
+    an instant, does not cut the note.
+  - Sound: Whammy sound effect (on by default): off, the whammy bar no longer bends your sustained notes'
+    pitch (it still fills Star Power). Lower the track on a miss (on by default, as on the console), and
+    under it Instrument volume on a miss (Muted by default, as on the console): how much of your guitar's or
+    bass's track stays when you miss a note or strum without one, 10 to 100 %.
+  - Tools: Game debug menu (off by default): the debug menu its developers used, in the main menu and the
+    pause menu (its texts in English; Unlock All and the money items change your save). Debug keys (off by
+    default): F3, F4 and ` open the developer's windows in the game (frame times, settings, console).
+  - Custom textures (NativeXRenderer only, no launcher row): an image in the "textures" folder next to
+    GHVanHalenRecomp.exe, named by a texture's hash (16 hexadecimal digits, then anything; .png, .jpg or
+    .jpeg; subfolders too), replaces that texture. To find a texture's hash, add to ghvanhalen.toml
+    native_x_renderer_texture_log = true (each texture's hash in the log) or native_x_renderer_texture_dump =
+    true (each one as a DDS file in texture_dump).
 - Settings:
-  - Video: the monitor, fullscreen, borderless or window, the resolution, the image format (fill a screen
+  - Display: the monitor, fullscreen, borderless or window, the resolution, the image format (fill a screen
     wider than 16:9, where the stage is seen wider while the note highway, the HUD and the menus stay 16:9
-    in the center, or keep 16:9 with bars), the internal resolution the game is drawn at, upscaling (AMD
-    FSR 1 or NVIDIA NIS, from fewer lines than the screen's) and sharpness, and V-Sync (on by default: no
-    tearing, and no extra delay; leave it on with a G-Sync or FreeSync monitor too).
-  - Graphics: the renderer, the graphics card, the frame rate, antialiasing and anisotropic filtering.
-    NativeXRenderer (the default) draws the game natively with Vulkan; Xenos emulates the Xbox 360 GPU
-    instead (DirectX 12 or Vulkan): choose it if something looks wrong with NativeXRenderer, and tell us
-    where. Graphics card: on a PC with two (a laptop's integrated and dedicated ones), the one the game draws
-    with. Frame rate: 60 FPS (original), and 120, 144, 160, 165 or 240 FPS where your monitor reaches them
-    (experimental). The songs keep their speed and stay in sync at every frame rate. The game's screen effects
-    can be turned off one by one.
-  - Game: the launcher's language and the game's (English, French, German, Italian or Spanish; the game
-    has no language menu of its own). Debug keys (off by default): F3, F4 and ` open the developer's windows
-    in the game (frame times, settings, console). Skip the intro videos (off by default): the game starts at
-    its title screen. Game debug menu (off by default): the debug menu its developers used, in the main menu
-    and the pause menu (its texts in English; Unlock All and the money items change your save).
-  - Audio: the output device (Windows default, or another one), the channels (Automatic, Stereo or Mono:
-    the same sound on both sides), the volume, mute while another window is in front, and Low latency audio
-    (off by default): the game takes your audio device in exclusive mode and the sound comes sooner (about
-    55 ms on a USB audio interface); other programs cannot play on that device while the game runs.
-    Calibrate the audio again after changing it.
-  - Online (experimental): online play with your friends (see ONLINE PLAY).
-- Updates: the launcher checks for a new version when it starts (you can turn that off) and installs it
-  for you, keeping your saves, settings and game files.
+    in the center, or keep 16:9 with bars). Smoothness: the frame rate, 60 FPS (original), and 72, 75, 90,
+    100, 120, 144, 160, 165 or 240 FPS (experimental; the songs keep their speed and stay in sync at every
+    frame rate), and 300, 360, 480 or Unlimited (experimental, with V-Sync off: with V-Sync on the game runs
+    at your monitor's rate), and V-Sync (on by default: no tearing, and no extra delay; leave it on with a
+    G-Sync or FreeSync monitor too).
+  - Graphics: the renderer and the graphics card. NativeXRenderer (the default) draws the game natively with
+    Vulkan; Xenos emulates the Xbox 360 GPU instead (DirectX 12 or Vulkan): choose it if something looks wrong
+    with NativeXRenderer, and tell us where. Graphics card: on a PC with two (a laptop's integrated and
+    dedicated ones), the one the game draws with. Upscaling: AMD FSR 1 or NVIDIA NIS draw the game with fewer
+    lines than your screen's and enlarge it keeping edges and text sharp (for a 4K screen or a slower
+    graphics card), down to 360 lines on a 1080p screen; under it its quality, the internal resolution the
+    game is drawn at (down to 360 lines), and "Lower resolution for": the stage, the band and the crowd only,
+    keeping the note highway, the HUD and the menus at the screen's resolution, or the whole image, the
+    lightest. Image: antialiasing (SMAA or FXAA), sharpness (it works without upscaling too), anisotropic
+    filtering, Ambient occlusion (Original, the game's look; Low to Ultra, soft shadows in the corners and
+    folds of the whole scene, the band included, for some work of the graphics card; the stage's light beams
+    and haze keep their light) and Texture detail (the venue's textures half a level or a whole one sharper).
+  - Effects: the game's screen effects (bloom, depth of field, color correction, film grain, vignette, ink
+    blotches), each on by default; off, the grain goes with the color correction.
+  - Audio: the output device (Windows default, or another one), the channels (Automatic, Stereo or Mono: the
+    same sound on both sides), the volume (0 to 200 %: above 100 % the game is louder than its own mix and its
+    loudest moments can distort), mute while another window is in front, and Low latency audio (off by
+    default): the game takes your audio device in exclusive mode and the sound comes sooner (about 55 ms on a
+    USB audio interface); other programs cannot play on that device while the game runs. Calibrate the audio
+    again after changing it.
+  - Game: the launcher's language and the game's (English, French, German, Italian or Spanish; the game has
+    no language menu of its own). Skip the intro videos (off by default): the game starts at its title
+    screen.
+  - Online (experimental): online play with your Steam friends (see ONLINE PLAY).
+  - Updates: the launcher checks for a new version when it starts (you can turn that off) and installs it
+    for you, keeping your saves, settings and game files. Get beta versions (off by default) offers the betas
+    too. Play shows a new version as a button when there is one.
 
 
 SINGING (EXPERIMENTAL)
@@ -174,7 +220,9 @@ FILES
 - Your saves, achievements and playtime are in your profile: %APPDATA%\ElGuslml Recomps.
 
 Command line options (--name=value, for example in Steam launch options) win over both files, e.g.
---user_language=1 (English), --ghvanhalen_frame_rate=120 or --native_x_renderer=false (the Xenos renderer).
+--user_language=1 (English), --ghvanhalen_frame_rate=120, --native_x_renderer=false (the Xenos renderer) or
+--gpu_adapter=10DE:2782 (a graphics card by its PCI IDs, vendor:device in hexadecimal, as the launcher's
+Settings > Graphics writes it).
 
 
 REPORTING A PROBLEM
@@ -186,17 +234,23 @@ launcher misbehaved, the launcher's).
 
 KNOWN ISSUES
 
-- Guitar Hero: Van Halen runs on Guitar Hero: Metallica's engine, with GHMetalRecomp's fixes. Songs have been
-  played from start to finish on guitar and bass parts; drums and singing have not been tested in this game
-  yet.
+- Songs have been played with an Xbox 360 guitar on guitar and bass parts, and online with friends. Drums
+  and singing have not been tested in this game yet.
 - Singing is experimental: if the pitch line jumps or the game misses your voice, change the microphone's
   Gain in the launcher.
 - Some USB audio interfaces add delay in Windows' shared audio mode (a Focusrite Scarlett about 20 ms more
   than a motherboard's audio): calibrate the audio in the game's options.
-- Above 60 FPS is experimental: something may still run too fast. Tell us what and where.
+- Above 60 FPS is experimental: something may still run too fast, above 240 FPS more so. Tell us
+  what and where.
 - Playing with the keyboard is experimental.
 - Downloadable content is not supported yet.
 - The first time an effect appears, it may show up a few frames late.
+- With the color correction off, NativeXRenderer's antialiasing (SMAA or FXAA) does not apply; the ambient
+  occlusion and upscaling still do.
+- A frame rate that is not a whole fraction of your monitor's refresh rate (90 FPS on a 144 Hz monitor, for
+  example) looks uneven with V-Sync, unless your monitor has G-Sync or FreeSync.
+- The leaderboards and the other features that needed Activision's servers are gone with them.
+- Downloadable content is not supported yet.
 
 
 MORE INFORMATION
